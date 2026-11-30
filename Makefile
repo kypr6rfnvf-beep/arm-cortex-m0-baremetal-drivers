@@ -1,9 +1,11 @@
-BSP     := NUC100BSP/Library
+BSP     := BSP/NUC100BSP/Library
 DEVICE  := $(BSP)/Device/Nuvoton/NUC100Series
 BUILD   := build
 
-# Pass a single file (make SOURCE=uart.c) or add helper/driver files (make EXTRA_SRCS="rtos.c $(BSP)/StdDriver/src/gpio.c")
-SOURCE     ?= LedBlinking.c
+# Select an example by name (make EXAMPLE=BasicMacros), or pass SOURCE=path/to/file.c.
+EXAMPLE    ?= LedBlinking
+SOURCE     ?= examples/$(EXAMPLE).c
+# Add helper/driver files with EXTRA_SRCS="rtos.c $(BSP)/StdDriver/src/gpio.c".
 EXTRA_SRCS ?=
 
 SRCS    := $(SOURCE) $(EXTRA_SRCS)
@@ -57,7 +59,7 @@ $(BUILD)/%.o: %.c | $(BUILD)
 $(BUILD)/system.o: $(DEVICE)/Source/system_NUC100Series.c | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/startup_support.o: startup_support.c | $(BUILD)
+$(BUILD)/startup_support.o: startup/startup_support.c | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/startup.o: $(DEVICE)/Source/GCC/startup_NUC100Series.S | $(BUILD)
