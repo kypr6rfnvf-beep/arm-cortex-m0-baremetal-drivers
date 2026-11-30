@@ -53,3 +53,14 @@ dkms.conf
 
 # debug information files
 *.dwo
+build/
+.vscode/
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+*.lst
+.DS_Store
+Thumbs.db
