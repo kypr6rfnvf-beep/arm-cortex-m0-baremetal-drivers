@@ -30,6 +30,7 @@ TARGET_FLAGS  := --target=arm-none-eabi -mcpu=cortex-m0 -mthumb
 COMMON_FLAGS  := $(TARGET_FLAGS) -ffreestanding -ffunction-sections -fdata-sections -g
 INCLUDE_FLAGS := \
 	-I. \
+	-Iinclude \
 	-I$(DEVICE)/Include \
 	-I$(BSP)/CMSIS/Include \
 	-I$(BSP)/StdDriver/inc
