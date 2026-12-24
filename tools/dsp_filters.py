@@ -290,7 +290,7 @@ class FIRFloat:
 
 
 class FIRQ15:
-    """Matches drivers/fir_filter.c bit-for-bit (Q15 taps * Q15 state -> Q30 -> Q15)."""
+    """Matches drivers/fir.c bit-for-bit (Q15 taps * Q15 state -> Q30 -> Q15)."""
     def __init__(self, taps_q15: list[int]):
         self.taps = taps_q15
         self.state = [0] * len(taps_q15)

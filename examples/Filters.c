@@ -1,5 +1,6 @@
 #include "NUC100Series.h"
 #include "stdbool.h"
+#include "moving_average.h"
 
 #define SAMPLE_COUNT 32
 #define UART_BYTES_PER_SAMPLE   6U   /* Max ASCII line: "4095\r\n" */
@@ -297,6 +298,11 @@ int main(void)
     ADC_Init();
     PWM0_Init();
 
+    moving_avg_t mov;
+    moving_avg_init(&mov);
+    uint16_t output[SAMPLE_COUNT];
+
+
     while (1)
     {
         if (data_ready && !uart_tx_busy)
@@ -306,7 +312,12 @@ int main(void)
             data_ready = false;
             NVIC_EnableIRQ(PDMA_IRQn);
 
-            uint32_t tx_len = format_buffer(adc_buffer[buf_idx], uart_tx_buffer, SAMPLE_COUNT);
+            for(uint32_t i = 0; i < SAMPLE_COUNT ; i++ )
+            {
+                output[i]=moving_avg_update(&mov,adc_buffer[buf_idx][i]);
+            }
+
+            uint32_t tx_len = format_buffer(output, uart_tx_buffer, SAMPLE_COUNT);
 
             uart_tx_busy = true;
             PDMA1->SAR = (uint32_t)uart_tx_buffer;

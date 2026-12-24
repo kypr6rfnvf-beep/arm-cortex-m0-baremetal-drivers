@@ -45,7 +45,7 @@ int16_t iir_biquad_q15_process_sample(iir_biquad_q15_t *filter, int16_t input)
     }
 
     /* Promote Q15 input to Q30 (leaves +/- 2.0 dynamic headroom in int32_t) */
-    int32_t x0 = (int32_t)input << 15;
+    int32_t x0 = (int32_t)input * 32768;
 
     for (uint8_t s = 0U; s < filter->num_stages; s++)
     {
@@ -71,17 +71,7 @@ int16_t iir_biquad_q15_process_sample(iir_biquad_q15_t *filter, int16_t input)
         x0 = y0;
     }
 
-    /* Convert final stage Q30 -> Q15 with rounding in 64-bit to avoid overflow */
-    int64_t rounded_q15 = ((int64_t)x0 + ((int64_t)1 << 14)) >> 15;
-    if (rounded_q15 > (int64_t)DSP_Q15_MAX)
-    {
-        return (int16_t)DSP_Q15_MAX;
-    }
-    if (rounded_q15 < (int64_t)DSP_Q15_MIN)
-    {
-        return (int16_t)DSP_Q15_MIN;
-    }
-    return (int16_t)rounded_q15;
+    return dsp_q30_to_q15_sat((int64_t)x0);
 }
 
 void iir_biquad_q15_process_block(iir_biquad_q15_t *filter,

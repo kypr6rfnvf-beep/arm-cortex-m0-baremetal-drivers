@@ -114,7 +114,11 @@ class SerialHub:
         self._thread.start()
 
     def push_pasted(self, values: list[int]):
+        self.stop()
         with self.lock:
+            self.samples.clear()
+            self.seq = 0
+            self.mode = "paste"
             for v in values:
                 self.samples.append(max(0, min(4095, int(v))))
                 self.seq += 1
@@ -274,10 +278,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 13px;
   }
-  .wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 12px; }
+  .wrap { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .card {
     background: var(--card); border: 1px solid var(--border);
-    border-radius: 10px; padding: 12px 14px;
+    border-radius: 10px; padding: 12px 14px; min-width: 0;
   }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .between { justify-content: space-between; }
@@ -305,13 +309,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .plots { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 10px; }
   @media (max-width: 860px) { .plots { grid-template-columns: 1fr; } }
   canvas { width: 100%; display: block; background: var(--card2); border: 1px solid var(--border); border-radius: 6px; }
-  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; margin-top: 10px; }
+  .controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+  @media (max-width: 860px) { .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .controls { grid-template-columns: 1fr; } }
+  .ctrl { min-width: 0; }
   .ctrl label { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; }
   input[type="range"] { width: 100%; accent-color: var(--blue); }
   pre {
     margin: 0; padding: 10px; border-radius: 6px;
     background: var(--card2); border: 1px solid var(--border);
-    overflow-x: auto; font-size: 12px; line-height: 1.45;
+    max-width: 100%; overflow-x: auto; font-size: 12px; line-height: 1.45;
   }
   details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
 </style>
@@ -501,7 +508,19 @@ el('btnDemo').onclick = async () => {
 el('btnStop').onclick = async () => { await fetch('/api/stop'); };
 el('btnLoadPaste').onclick = async () => {
   const txt = el('pasteBox').value;
-  await fetch('/api/paste', { method: 'POST', body: txt });
+  const res = await fetch('/api/paste', { method: 'POST', body: txt });
+  const info = await res.json();
+  if (!info.loaded) {
+    alert('No valid ADC numbers found in the paste box.');
+    return;
+  }
+  el('pauseCheck').checked = false;
+  const dataRes = await fetch('/api/data');
+  const d = await dataRes.json();
+  el('statusPill').textContent = d.status;
+  el('rxRate').textContent = `${d.rx_hz} samples/s`;
+  latestSamples = d.samples;
+  render();
 };
 el('btnCopyCoeff').onclick = async () => {
   await navigator.clipboard.writeText(el('coeffBox').textContent);
@@ -685,16 +704,20 @@ static const iir_biquad_coeffs_t iir_notch[1] = {{
     const hq = h.map((v) => toQ(v, 15));
     const qSum = hq.reduce((a, b) => a + b, 0);
     hq[Math.floor(taps / 2)] += 32768 - qSum;
+    const firLines = [];
+    for (let i = 0; i < hq.length; i += 8) {
+      firLines.push('    ' + hq.slice(i, i + 8).join(', '));
+    }
     note = `Linear phase | Delay ${(((M / 2) / fs) * 1000).toFixed(1)} ms`;
     cText =
-`// ${taps}-Tap Hamming FIR LPF (fs=${fs} Hz, fc=${fc} Hz) -> Q15 (for drivers/fir_filter.c)
+`// ${taps}-Tap Hamming FIR LPF (fs=${fs} Hz, fc=${fc} Hz) -> Q15 (for drivers/fir.c)
 static const int16_t fir_coeffs[${taps}] = {
-    ${hq.join(', ')}
+${firLines.join(',\n')}
 };`;
   }
 
   if (el('preMedian').checked) {
-    cText = `// Pre-stage: Run 3-point Median on raw ADC sample before the filter below!\n` + cText;
+    cText = `// Pre-stage: Run 3-point Median on raw ADC sample (drivers/median_filter.c) before the filter below!\n` + cText;
   }
   return { filt, note, cText };
 }
@@ -927,7 +950,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
             raw_text = self.rfile.read(length).decode("utf-8", errors="ignore")
             vals = []
-            for tok in raw_text.replace(",", " ").split():
+            for tok in raw_text.replace(",", " ").replace(";", " ").split():
                 try:
                     vals.append(int(float(tok)))
                 except ValueError:

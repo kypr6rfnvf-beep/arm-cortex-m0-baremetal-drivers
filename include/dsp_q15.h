@@ -102,7 +102,7 @@ static inline uint16_t dsp_q15_to_adc12_unipolar(int16_t q15)
 static inline int16_t dsp_adc12_to_q15_bipolar(uint16_t raw)
 {
     int32_t centered = (int32_t)(raw & 0x0FFFU) - DSP_ADC12_MID;
-    return (int16_t)(centered << 4);
+    return (int16_t)(centered * 16);
 }
 
 /**
@@ -121,5 +121,4 @@ static inline uint16_t dsp_q15_to_adc12_bipolar(int16_t q15)
     }
     return (uint16_t)val;
 }
-
 #endif
